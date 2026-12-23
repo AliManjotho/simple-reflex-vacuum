@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simple reflex vacuum agent</title>
+<meta name="claude:search" content="An interactive simulator of a simple reflex agent in the vacuum-cleaner world, for learning about AI agents. Students build a house of rooms with dirt and furniture, edit condition-action rules, then play or step through sensing, choosing a rule, acting and the world changing. Shows a floor plan with an animated robot vacuum, percepts, rules, a step log and matching Python code.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10172a);--panel:light-dark(#ffffff,#18213a);--ink:light-dark(#1b2440,#eef2fb);--muted:light-dark(#56617d,#a7b2cc);--line:light-dark(#d5dbe8,#33405f);--soft:light-dark(#f0f4fc,#202b49);
+--blue:light-dark(#2f5db5,#7ea6f5);--on:light-dark(#ffffff,#10172a);--teal:light-dark(#1c7f72,#4cc2ae);--amber:light-dark(#9a5b00,#f2b544);--red:light-dark(#c23b3b,#f07f7f);--hit:light-dark(#dff3ee,#17423f);--field:light-dark(#2f5db5,#1c3468)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1280px;margin:auto;padding:22px clamp(16px,3vw,36px)}
+h1{font-size:clamp(28px,3.6vw,40px);line-height:1.05;font-weight:800;margin:0 0 6px;letter-spacing:-.02em}
+h2{font-size:20px;line-height:1.2;margin:0;font-weight:700}
+h3{font-size:16px;margin:0;font-weight:700}
+p{margin:0}.muted{color:var(--muted)}
+code,.mono{font-family:"JetBrains Mono",Consolas,monospace;font-size:.92em}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;touch-action:manipulation}
+button:hover:not(:disabled){border-color:var(--blue)}button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--blue);border-color:var(--blue);color:var(--on)}
+select,input[type=number]{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 10px;max-width:100%}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+svg{display:block}button svg{width:20px;height:20px;flex:none}
+input[type=range]{accent-color:var(--blue);width:100%;min-height:32px}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--blue);flex:none;margin:0}
+label.chk{display:flex;gap:10px;align-items:center;min-height:44px}
+header{display:flex;gap:16px 32px;justify-content:space-between;align-items:end;flex-wrap:wrap;margin-bottom:18px}
+header p{max-width:62ch}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.lab{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;align-items:start}
+#env{background:var(--field);color:#fff;border-radius:18px;padding:16px}
+#env button,#env select{background:#ffffff1c;border-color:#ffffff55;color:#fff}
+#env select option{color:#1b2440;background:#fff}
+#env button:hover:not(:disabled){background:#ffffff33;border-color:#fff}
+#env button[aria-pressed=true]{background:#fff;color:#1b2440;border-color:#fff}
+#env button.main{background:#f2b544;border-color:#f2b544;color:#1b2440;min-width:104px}
+#presets{flex:1 1 230px}
+#tools{margin-top:10px}#tools button{padding:0 11px;touch-action:none;user-select:none;-webkit-user-select:none}
+#hint{font-size:14px;margin-top:8px;color:#e3ebfb;min-height:21px}
+#scene{width:100%;height:clamp(250px,44vh,440px);margin:8px 0;touch-action:none;user-select:none;-webkit-user-select:none}
+#scene text{font-family:Figtree,"Segoe UI",sans-serif;font-weight:700}
+.cell{cursor:pointer;fill:transparent}.cell:hover{fill:#2f5db51f}.cell:focus{outline:none}.cell:focus-visible{stroke:#f2b544;stroke-width:6}
+.dirt{transition:transform .5s ease-in,opacity .5s;transform-box:fill-box;transform-origin:center}.dirt.off{transform:scale(.05) rotate(120deg);opacity:0}
+#bot{transition:transform var(--mv,.7s) cubic-bezier(.45,.05,.3,1)}#turn{transition:transform .3s}
+#bot.jump,#bot.jump #turn{transition:none}
+.bump #shake{animation:bump .4s}@keyframes bump{40%{transform:translateX(16px)}}
+#brush{animation:spin 2.4s linear infinite paused}.suck #brush{animation-duration:.4s;animation-play-state:running}@keyframes spin{to{transform:rotate(360deg)}}
+.ring{opacity:0}.sense .ring{animation:ring 1s ease-out infinite}@keyframes ring{0%{opacity:.9;transform:scale(.45)}100%{opacity:0;transform:scale(1.25)}}
+.suck .swirl{opacity:1;animation:spin .7s linear infinite}.swirl{opacity:0}
+.fog{fill:#13224a;opacity:0;transition:opacity .3s}.fogq{opacity:0;fill:#8fa8da}.veil .fog.on{opacity:.93}.veil .fogq.on{opacity:1}
+#say{background:#fff;color:#1b2440;border-radius:12px;padding:10px 14px;min-height:70px;display:grid;align-content:center}
+#say b{color:#2f5db5}#say.good b{color:#1c7f72}#say.bad b{color:#c23b3b}
+#transport{margin-top:12px}#env input[type=range]{accent-color:#f2b544}
+.seekrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;margin-top:8px}.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:8px}.stats div{font-size:13px;color:#e3ebfb}.stats b{display:block;font-size:22px;line-height:1.15;color:#fff;font-variant-numeric:tabular-nums}
+#agent{display:grid;gap:14px}
+.loop{list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:0;padding:0}
+.loop li{background:var(--soft);padding:8px 6px 8px 18px;font-weight:600;font-size:15px;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,0 100%,10px 50%);transition:background .2s}
+.loop li small{display:block;font-weight:500;font-size:13px;color:var(--muted)}
+.loop li.on{background:var(--blue);color:var(--on)}.loop li.on small{color:inherit}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+#percept{display:flex;gap:8px;flex-wrap:wrap;min-height:58px}
+.sen{border:1px solid var(--line);border-radius:10px;padding:6px 12px;flex:1 1 110px;font-size:14px;color:var(--muted)}.sen b{display:block;color:var(--ink);font-size:17px;line-height:1.3}
+.live .sen{border-color:var(--teal);animation:pop .35s backwards;animation-delay:calc(var(--i)*.12s)}@keyframes pop{0%{transform:translateX(-22px);opacity:0}}
+#rules{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:330px;overflow:auto;position:relative}
+#rules>li{border:1px solid var(--line);border-radius:10px;padding:4px 4px 4px 12px;display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:6px;background:var(--panel)}
+#rules .n{color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums}
+#rules .t{line-height:1.7}.kw{color:var(--muted);font-weight:600;font-size:14px}
+.cond{font-weight:600;border-radius:6px;padding:1px 7px;background:var(--soft);white-space:nowrap}
+.act{font-weight:700;color:var(--blue);white-space:nowrap}
+#rules button{min-height:36px;min-width:32px;padding:0 5px;border-color:transparent;background:none;color:var(--muted)}#rules button svg{width:18px;height:18px}
+#rules>li.no{opacity:.8;animation:chk .3s backwards;animation-delay:calc(var(--i)*var(--ck,.12s))}@keyframes chk{0%{opacity:1;background:var(--soft)}}
+#rules>li.no .cond.bad{text-decoration:line-through;color:var(--red)}
+#rules>li.hit{background:var(--hit);border-color:var(--teal);box-shadow:inset 0 0 0 1px var(--teal);animation:hit .35s backwards;animation-delay:calc(var(--i)*var(--ck,.12s))}@keyframes hit{0%{background:var(--panel);transform:scale(.98)}}
+#rules>li.hit .cond{background:var(--teal);color:var(--on)}
+.edit{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;padding:8px 8px 8px 0}.edit label{font-size:14px;color:var(--muted)}.edit select{width:100%;color:var(--ink)}
+#rules .edit button{grid-column:1/-1;border-color:var(--line);color:var(--ink);min-height:44px}
+#action{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-height:64px}
+#action.live{border-color:var(--blue);background:var(--soft)}#action svg{width:34px;height:34px;color:var(--blue);flex:none}#action b{font-size:20px;line-height:1.2;display:block}
+#quiz{border:2px solid var(--amber);border-radius:12px;padding:12px 14px}#quiz .row{margin-top:8px}
+.lower{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;padding-block:26px;border-top:1px solid var(--line);margin-top:26px}
+.f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,150px);gap:8px;align-items:center;margin-top:8px}.f select{width:100%}
+.two{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px;border-top:1px solid var(--line);padding-top:26px}
+.scroll{overflow:auto;max-height:340px;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:15px}th{text-align:left;font-weight:600;color:var(--muted);background:var(--soft)}th,td{padding:8px 10px;border-bottom:1px solid var(--line)}tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}tr.cur{background:var(--hit)}td button{all:unset;cursor:pointer;color:var(--blue);font-weight:700;min-width:24px}td button:focus-visible{outline:3px solid var(--amber)}
+pre{margin:0;padding:12px 0;font:14px/1.6 "JetBrains Mono",Consolas,monospace;overflow:auto;max-height:340px;border:1px solid var(--line);border-radius:10px}pre span{display:block;padding:0 14px;min-height:1.6em;width:max-content;min-width:100%}pre .hit{background:var(--hit)}
+textarea{width:100%;min-height:84px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:10px;font:14px/1.4 "JetBrains Mono",monospace}
+#toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,90px);background:#1b2440;color:#fff;padding:12px 18px;border-radius:12px;max-width:min(520px,92vw);transition:transform .25s,visibility .25s;z-index:9;visibility:hidden;border:1px solid #ffffff44}#toast.on{transform:translate(-50%,0);visibility:visible}
+#ghost{position:fixed;pointer-events:none;z-index:8;background:#fff;color:#1b2440;border-radius:10px;padding:8px 12px;font-weight:700;transform:translate(-50%,-130%)}
+@media(max-width:940px){.lab,.two{grid-template-columns:minmax(0,1fr)}.lower{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){#env{padding:12px}#tools button{flex:1 1 30%;font-size:15px}.stats b{font-size:19px}#scene{height:300px}.loop li{font-size:14px;padding-left:15px}.loop li small{display:none}th,td{padding:8px 6px;font-size:13px}}
+@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}.sense .ring{opacity:.8}}
+</style></head><body>
+<div class="wrap">
+<header><div><h1>Simple reflex vacuum agent</h1><p class="muted">The robot reacts only to what it senses right now. It has no memory, no map and no plan. Build a house, set its rules, then watch every step.</p></div>
+<label class="chk"><input type="checkbox" id="quizOn"> Practice mode: I predict each action</label></header>
+<main class="lab">
+<section id="env" aria-label="Environment">
+ <div class="row"><select id="presets" aria-label="Predefined worlds"></select><button id="rand">Random house</button><button id="undo" aria-label="Undo"></button><button id="redo" aria-label="Redo"></button></div>
+ <div class="row" id="tools" role="toolbar" aria-label="Things to place"></div>
+ <p id="hint"></p>
+ <svg id="scene" role="group" aria-label="Floor plan of the house"></svg>
+ <div id="say" aria-live="polite"></div>
+ <div class="row" id="transport"><button class="main" id="play"></button><button id="phase">Next phase</button><button id="step">Next step</button><button id="back">Back</button><button id="end">Run to end</button><button id="reset">Reset</button>
+</div>
+ <div class="seekrow"><input type="range" id="seek" min="0" max="0" value="0" aria-label="Move through the run"><select id="speed" aria-label="Speed"><option value="2">Slow</option><option value="1">Normal</option><option value=".5">Fast</option><option value=".2">Very fast</option></select></div>
+ <div class="stats" id="stats"></div>
+</section>
+<section id="agent" aria-label="Agent">
+ <ol class="loop" id="loop"><li>Sense<small>Sensors</small></li><li>Think<small>Rules</small></li><li>Act<small>Actuators</small></li><li>World<small>Changes</small></li></ol>
+ <div><div class="head"><h2>Percept</h2><code id="ptuple"></code></div><div id="percept"></div></div>
+ <div id="quiz" hidden><b>What will the robot do?</b> <span id="qscore" class="muted"></span><div class="row" id="qopts"></div></div>
+ <div><div class="head"><h2>Condition-action rules</h2><select id="prog" aria-label="Rule set"></select></div>
+ <ol id="rules"></ol>
+ <div class="row" style="margin-top:8px"><button id="addrule">Add rule</button><span class="muted" style="font-size:14px;flex:1 1 180px">Checked from the top. The first match fires. No match means NoOp.</span></div></div>
+ <div><div class="head"><h2>Action</h2></div><div id="action"></div></div>
+</section>
+</main>
+<section class="lower" aria-label="Settings">
+ <div><h2>House</h2>
+  <div class="f"><label for="rows">Rows</label><select id="rows"></select></div>
+  <div class="f"><label for="cols">Columns</label><select id="cols"></select></div>
+  <div class="f"><label for="pd">Dirt in a random house</label><select id="pd"><option value=".3">A little</option><option value=".55">Medium</option><option value=".85">A lot</option></select></div>
+  <div class="f"><label for="pf">Furniture in a random house</label><select id="pf"><option value="0">None</option><option value=".12">A little</option><option value=".25">A lot</option></select></div></div>
+ <div><h2>Goal and world behavior</h2>
+  <div class="f"><label for="goal">Goal state</label><select id="goal"><option value="clean">All rooms clean</option><option value="mat">All clean, robot on the finish mat</option></select></div>
+  <div class="f"><label for="regrow">Dirt comes back</label><select id="regrow"><option value="0">Never</option><option value=".03">Sometimes</option><option value=".1">Often</option></select></div>
+  <div class="f"><label for="fail">Suction fails</label><select id="fail"><option value="0">Never</option><option value=".25">1 time in 4</option><option value=".5">Half the time</option></select></div>
+  <label class="chk"><input type="checkbox" id="stop"> End the run when the goal is reached</label></div>
+ <div><h2>Robot sensors</h2>
+  <label class="chk"><input type="checkbox" id="s-loc"> Location: which room am I in?</label>
+  <label class="chk"><input type="checkbox" id="s-dirt"> Dirt: is this room dirty?</label>
+  <label class="chk"><input type="checkbox" id="s-wall"> Walls: which sides are blocked?</label>
+  <label class="chk"><input type="checkbox" id="s-all"> House camera: is every room clean?</label>
+  <label class="chk"><input type="checkbox" id="veil"> Show only what the robot can see</label></div>
+</section>
+<section class="two">
+ <div><div class="head"><h2>Step log</h2><span class="muted" style="font-size:14px">Choose a step to go back to it</span></div><div class="scroll" id="logbox"><table><thead><tr><th>Step</th><th>Percept</th><th>Rule</th><th>Action</th><th>Robot after</th><th>Dirty left</th></tr></thead><tbody id="log"></tbody></table></div></div>
+ <div><div class="head"><h2>The same agent in Python</h2><button id="copypy">Copy</button></div><pre id="py" tabindex="0" aria-label="Python code"></pre></div>
+</section>
+<details style="margin-top:22px"><summary style="cursor:pointer;font-weight:600;padding:10px 0">Save or share this setup</summary>
+ <p class="muted" style="margin-bottom:8px">Copy this code to hand it in or give it to a classmate. Paste a code here and choose Load to open it.</p>
+ <textarea id="code" aria-label="Setup code" spellcheck="false"></textarea><div class="row" style="margin-top:8px"><button id="copycode">Copy code</button><button id="loadcode">Load</button></div></details>
+</div>
+<div id="toast" role="status"></div><div id="ghost" hidden></div>
+
+<script id="engine">
+/* ENGINE: no page access here, so it can be tested and reused by later agents. */
+const Engine=(()=>{
+ const DIRS=['Up','Right','Down','Left'],DR=[-1,0,1,0],DC=[0,1,0,-1],ACTS=['Suck','Up','Right','Down','Left','NoOp','Random'];
+ const rule=(o,act)=>({loc:null,dirt:null,w:[null,null,null,null],all:null,...o,act});
+ const nm=(X,i)=>X.r===1&&X.c===2?'AB'[i]:`(${Math.floor(i/X.c)},${i%X.c})`;
+ function next(X,i,d){const r=Math.floor(i/X.c)+DR[d],c=i%X.c+DC[d];if(r<0||c<0||r>=X.r||c>=X.c)return -1;const j=r*X.c+c;return X.furn[j]?-1:j}
+ function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+ const open=X=>X.furn.map((f,i)=>f?-1:i).filter(i=>i>=0);
+ function reach(X){const s=new Set([X.start]),q=[X.start];while(q.length){const i=q.pop();for(let d=0;d<4;d++){const j=next(X,i,d);if(j>=0&&!s.has(j)){s.add(j);q.push(j)}}}return s}
+ const begin=X=>({loc:X.start,dir:1,dirt:X.dirt.slice(),cleaned:0,moves:0,bump:false});
+ function sense(X,s){return{loc:X.sens.loc?s.loc:null,dirt:X.sens.dirt?!!s.dirt[s.loc]:null,w:X.sens.wall?[0,1,2,3].map(d=>next(X,s.loc,d)<0):null,all:X.sens.all?!s.dirt.some(Boolean):null}}
+ /* each condition: text + whether the percept satisfies it (a missing sensor never does) */
+ function conds(X,r,p){const o=[];const add=(k,t,v,want)=>o.push({k,t,ok:v!==null&&v===want});
+  if(r.all!==null)add('all',r.all?'every room is clean':'some room is dirty',p&&p.all,r.all);
+  if(r.loc!==null)add('loc',`room is ${nm(X,r.loc)}`,p&&p.loc,r.loc);
+  if(r.dirt!==null)add('dirt',r.dirt?'dirty':'clean',p&&p.dirt,r.dirt);
+  r.w.forEach((v,d)=>{if(v!==null)add('w',`${DIRS[d].toLowerCase()} is ${v?'blocked':'open'}`,p&&p.w?p.w[d]:null,v)});return o}
+ const match=(X,p)=>X.rules.findIndex(r=>conds(X,r,p).every(c=>c.ok));
+ const goal=(X,s)=>!s.dirt.some(Boolean)&&(X.goal!=='mat'||s.loc===X.mat);
+ function step(X,s,n){const R=rng(X.seed*7919+n*104729),p=sense(X,s),ri=match(X,p),act=ri<0?'NoOp':X.rules[ri].act;let rand=false,done=act;
+  if(act==='Random'){done=DIRS[Math.floor(R()*4)];rand=true}
+  const a={...s,dirt:s.dirt.slice(),bump:false},info={};
+  if(done==='Suck'){if(a.dirt[a.loc]){if(X.fail&&R()<X.fail){info.fail=true}else{a.dirt[a.loc]=false;a.cleaned++}}}
+  else{const d=DIRS.indexOf(done);if(d>=0){a.dir=d;a.moves++;const j=next(X,a.loc,d);if(j<0)a.bump=true;else a.loc=j}}
+  if(X.regrow){info.grew=[];open(X).forEach(i=>{if(!a.dirt[i]&&R()<X.regrow){a.dirt[i]=true;info.grew.push(i)}})}
+  if(X.fail||X.regrow)rand=true;
+  return{before:s,p,ri,act,done,after:a,rand,info,end:null}}
+ const key=s=>s.loc+'|'+s.dirt.map(Number).join('');
+ function extend(X,H,s0){const n=H.length,s=n?H[n-1].after:s0,h=step(X,s,n);H.push(h);
+  if(goal(X,h.after)&&X.stop)h.end={t:'goal'};
+  else if(n+1>=500)h.end={t:'limit'};
+  else if(!H.some(x=>x.end&&x.end.t==='loop')){const k=key(h.after);for(let i=n;i>=0&&!H[i].rand;i--)if(key(H[i].before)===k){h.end={t:'loop',k:i,goal:goal(X,h.after)};break}}
+  return h}
+ /* one arrow per room: a closed tour if there is one, else the longest route found */
+ function tour(X){const o=open(X),n=o.length,m={};if(n<2)return{m,kind:'loop'};
+  const fill=(p,loop)=>{p.forEach((x,i)=>{const y=p[i+1]??(loop?p[0]:null);if(y!==null)for(let d=0;d<4;d++)if(next(X,x,d)===y)m[x]=d});return m};
+  if(n===2)return next(X,o[0],1)===o[1]||next(X,o[0],2)===o[1]?{m:fill(o,true),kind:'loop'}:{m,kind:'part'};
+  if(n===X.r*X.c&&X.r>1&&X.c>1&&n%2===0){const p=[],t=X.r%2===1,A=t?X.c:X.r,B=t?X.r:X.c,id=(a,b)=>t?b*X.c+a:a*X.c+b;for(let a=0;a<A;a++)for(let k=1;k<B;k++)p.push(id(a,a%2?B-k:k));for(let a=A-1;a>=0;a--)p.push(id(a,0));return{m:fill(p,true),kind:'loop'}}
+  let cap,best;const go=(st,cyc)=>{cap=60000;best=[];const seen=new Set([st]),p=[st];const deg=i=>[0,1,2,3].filter(d=>{const j=next(X,i,d);return j>=0&&!seen.has(j)}).length;
+   const f=i=>{if(p.length>best.length)best=p.slice();if(p.length===n)return!cyc||[0,1,2,3].some(d=>next(X,i,d)===st);if(--cap<0)return false;
+    for(const j of [1,2,3,0].map(d=>next(X,i,d)).filter(j=>j>=0&&!seen.has(j)).sort((a,b)=>deg(a)-deg(b))){seen.add(j);p.push(j);if(f(j))return true;p.pop();seen.delete(j)}return false};return f(st)?p.slice():null};
+  let p=go(o[0],true);if(p)return{m:fill(p,true),kind:'loop'};p=go(X.start,false);if(p)return{m:fill(p,false),kind:'path'};return{m:fill(best,false),kind:'part'}}
+ function program(X,id){const D=rule({dirt:true},'Suck');X.prog=id;let kind='loop';
+  if(id==='wall'){X.sens.wall=true;X.rules=[D,...[1,2,3,0].map(d=>{const w=[null,null,null,null];w[d]=false;return rule({w},DIRS[d])})]}
+  else if(id==='random')X.rules=[D,rule({},'Random')];
+  else if(id==='empty')X.rules=[];
+  else{const t=tour(X);kind=t.kind;X.sens.loc=true;X.rules=[D];if(id==='camera'){X.sens.all=true;X.rules.unshift(rule({all:true},'NoOp'))}
+   open(X).forEach(i=>{if(t.m[i]!==undefined)X.rules.push(rule({loc:i},DIRS[t.m[i]]))})}
+  return kind}
+ function blank(r,c){const n=r*c;return{r,c,dirt:Array(n).fill(false),furn:Array(n).fill(false),start:0,mat:0,goal:'clean',stop:true,regrow:0,fail:0,seed:1,sens:{loc:true,dirt:true,wall:false,all:false},rules:[],prog:'tour',preset:''}}
+ function random(X,pd,pf,R=Math.random){const n=X.r*X.c;for(let k=0;k<60;k++){X.furn=Array.from({length:n},()=>n>3&&R()<pf*(1-k/60));const o=open(X);if(o.length<2)continue;X.start=o[Math.floor(R()*o.length)];if(reach(X).size===o.length)break;X.furn=Array(n).fill(false);X.start=0}
+  const o=open(X);X.dirt=X.furn.map(f=>!f&&R()<pd);if(!X.dirt.some(Boolean))X.dirt[o[Math.floor(R()*o.length)]]=true;X.start=o[Math.floor(R()*o.length)];X.mat=o[Math.floor(R()*o.length)];X.seed=1+Math.floor(R()*9999);return X}
+ function mk(r,c,dirt,start,prog,o={}){const X=blank(r,c);(o.furn||[]).forEach(i=>X.furn[i]=true);dirt.forEach(i=>X.dirt[i]=true);X.start=start;X.mat=o.mat??start;Object.assign(X,o.set||{});program(X,prog);return X}
+ const PRESETS=[['two-dd','Two rooms: both dirty (slide 32)',()=>mk(1,2,[0,1],0,'tour')],['two-cd','Two rooms: only B dirty, start in A (slide 33)',()=>mk(1,2,[1],0,'tour')],['two-cc','Two rooms: both clean, start in B (slide 34)',()=>mk(1,2,[],1,'tour')],['two-cdb','Two rooms: only B dirty, start in B (slide 35)',()=>mk(1,2,[1],1,'tour')],
+  ['grid','2×2 house (slide 36)',()=>mk(2,2,[0,2,3],1,'tour')],['home','Family home with furniture',()=>mk(4,5,[1,4,9,10,13,16,18],0,'tour',{furn:[6,7]})],
+  ['never','It never knows it is done',()=>mk(1,2,[0,1],0,'tour',{set:{stop:false}})],['camera','A house camera lets it stop',()=>mk(2,2,[0,2,3],1,'camera',{set:{stop:false}})],
+  ['stuck','Stuck in a loop: wall sensors only',()=>mk(3,4,[2,5,7,8],0,'wall')],['walk','Random moves escape the loop',()=>mk(3,4,[2,5,7,8],0,'random',{set:{seed:5}})],['mat','Finish on the mat',()=>mk(3,4,[2,5,7,8],0,'tour',{mat:4,set:{goal:'mat'}})],['messy','Dirt keeps coming back',()=>mk(3,4,[1,6,9],0,'tour',{set:{regrow:.03,stop:false}})]];
+ /* rebuild a setup from untrusted text, keeping only known values */
+ function clean(o){const int=(v,a,b)=>{if(!Number.isInteger(v)||v<a||v>b)throw 0;return v},one=(v,l)=>{if(!l.includes(v))throw 0;return v},T=[null,true,false];
+  const X=blank(int(o.r,1,6),int(o.c,2,6)),n=X.r*X.c;for(const k of['dirt','furn']){if(!Array.isArray(o[k])||o[k].length!==n)throw 0;X[k]=o[k].map(Boolean)}
+  X.dirt=X.dirt.map((d,i)=>d&&!X.furn[i]);X.start=int(o.start,0,n-1);X.mat=int(o.mat,0,n-1);if(X.furn[X.start]||X.furn[X.mat])throw 0;
+  X.goal=one(o.goal,['clean','mat']);X.stop=!!o.stop;X.regrow=one(o.regrow,[0,.03,.1]);X.fail=one(o.fail,[0,.25,.5]);X.seed=int(o.seed,1,99999);for(const k in X.sens)X.sens[k]=!!o.sens[k];
+  if(!Array.isArray(o.rules)||o.rules.length>80)throw 0;X.rules=o.rules.map(r=>rule({loc:r.loc===null?null:int(r.loc,0,n-1),dirt:one(r.dirt,T),w:[0,1,2,3].map(d=>one(r.w[d],T)),all:one(r.all,T)},one(r.act,ACTS)));
+  X.prog=one(o.prog,['tour','wall','random','camera','empty','custom']);X.preset=PRESETS.some(p=>p[0]===o.preset)?o.preset:'';return X}
+ return{DIRS,ACTS,rule,nm,next,rng,open,reach,begin,sense,conds,match,goal,step,extend,tour,program,blank,random,PRESETS,clean}
+})();
+</script>
+<script>
+{
+const E=Engine,$=i=>document.getElementById(i),S=100,copy=o=>JSON.parse(JSON.stringify(o));
+const ic=(p,f)=>`<svg viewBox="0 0 24 24" fill="${f?'currentColor':'none'}" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const I={play:ic('<path d="M7 4l13 8-13 8z"/>',1),pause:ic('<path d="M8 5v14M16 5v14" stroke-width="4"/>'),undo:ic('<path d="M9 7L4 12l5 5M4 12h10a6 6 0 010 8"/>'),redo:ic('<path d="M15 7l5 5-5 5M20 12H10a6 6 0 000 8"/>'),up:ic('<path d="M12 19V5M6 11l6-6 6 6"/>'),down:ic('<path d="M12 5v14M6 13l6 6 6-6"/>'),left:ic('<path d="M19 12H5M11 6l-6 6 6 6"/>'),right:ic('<path d="M5 12h14M13 6l6 6-6 6"/>'),x:ic('<path d="M6 6l12 12M18 6L6 18"/>'),pen:ic('<path d="M4 20l4-1L19 8l-3-3L5 16z"/>'),
+ Suck:ic('<path d="M12 12a3 3 0 113-3M12 12a6 6 0 116-3M12 12v9"/>'),NoOp:ic('<rect x="6" y="6" width="12" height="12" rx="2"/>'),Random:ic('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h.01M15 15h.01M15 9h.01M9 15h.01" stroke-width="3"/>')};
+I.Up=I.up;I.Down=I.down;I.Left=I.left;I.Right=I.right;
+const TOOLS=[['dirt','Dirt','Click rooms to add or remove dirt. You can also drag Dirt onto a room.'],['furn','Furniture','Click a room to fill it with furniture. The robot cannot enter it.'],['start','Robot start','Click the room where the robot should begin.'],['mat','Finish mat','Click the room where the robot must finish. This sets the goal to “all clean, robot on the mat”.'],['arrow','Move rule','Click a room to turn its arrow, or drag from one room to the next. Each arrow is one rule for that room.'],['erase','Erase','Click a room to empty it.']];
+const PROGS=[['tour','One move rule per room'],['camera','Room rules + camera stop'],['wall','Wall sensors only'],['random','Random moves'],['empty','No rules'],['custom','My own rules']];
+const KEY='reflex-vacuum-v1';
+let X,H=[],S0,pos=0,tool='dirt',undo=[],redo=[],playing=false,timer=0,edit=-1,angle=0,quiz={on:false,ok:0,n:0,ans:{}},veil=false,resume=false,drawn='',ruleKey='';
+let last=null;
+
+/* ---------- run control: pos 0 = start; then 4 phases per step ---------- */
+const at=()=>{if(!pos)return{i:-1,ph:0,s:S0,h:null};const i=(pos-1)>>2,ph=((pos-1)&3)+1,h=H[i];return{i,ph,s:ph===4?h.after:h.before,h}};
+const hardEnd=h=>h&&h.end&&h.end.t!=='loop';
+const canGo=()=>{const a=at();return!(a.ph===4&&hardEnd(a.h))};
+const asking=()=>{const a=at();return quiz.on&&a.ph===1&&quiz.ans[a.i]===undefined};
+function restart(){H=[];S0=E.begin(X);pos=0;stop();quiz.ans={};quiz.ok=quiz.n=0}
+function stop(){playing=false;resume=false;clearTimeout(timer)}
+function advance(){if(!canGo()||asking())return false;pos++;while(H.length*4<pos)E.extend(X,H,S0);return true}
+function play(){if(!canGo())restart();playing=true;tick()}
+function tick(){clearTimeout(timer);if(!playing)return;
+ if(asking()){playing=false;resume=true;return draw()}
+ if(!advance()){stop();return draw()}
+ const a=at();if(a.ph===4&&a.h.end)stop();draw();
+ if(playing)timer=setTimeout(tick,[850,700+Math.min(8,Math.max(0,a.h.ri))*90,650,950][a.ph-1]*+$('speed').value)}
+function nextStep(){stop();const a=at();if(quiz.on){if(a.ph===4||!pos)advance();else if(!asking())while(at().ph<4&&advance());return draw()}
+ if(!canGo())return;const target=((pos>>2)+1)*4;while(pos<target&&advance());draw()}
+function truncate(){const a=at();if(pos&&a.ph<4){pos=a.i*4}H.length=pos>>2;for(const k in quiz.ans)if(+k>=H.length)delete quiz.ans[k]}
+
+/* ---------- editing ---------- */
+function remember(){undo.push(JSON.stringify(X));if(undo.length>60)undo.shift();redo=[]}
+function changed(msg){last=null;restart();save();draw(true);if(msg)toast(msg)}
+function fitRules(){ /* keep the rule set valid after the rooms change */
+ if(X.prog==='custom'){X.rules=X.rules.filter(r=>r.loc===null||(r.loc<X.r*X.c&&!X.furn[r.loc]));return''}
+ const k=E.program(X,X.prog);if(X.prog!=='tour'&&X.prog!=='camera')return'';
+ return k==='path'?'No closed tour visits every room here, so these rules follow a one-way route from the start.':k==='part'?'No route found that covers every room with one move per room. Some rooms will be missed.':''}
+function setup(f,msg){remember();const m=f();X.preset='';changed(msg||m||'')}
+function apply(i,t,paint){
+ if(t==='dirt'){if(X.furn[i])return toast('Furniture fills that room.');
+  if(pos){truncate();const s=pos?H[H.length-1].after:S0,v=paint??!s.dirt[i];s.dirt[i]=v;if(pos){const h=H[H.length-1];h.end=null;h.rand=true}stop();draw();toast(`${v?'Added':'Removed'} dirt during the run. Reset returns to your starting house.`);return v}
+  remember();const v=paint??!X.dirt[i];X.dirt[i]=v;X.preset='';changed();return v}
+ if(t==='furn'){if(!X.furn[i]&&E.open(X).length<3)return toast('Keep at least two rooms open.');if(i===X.start&&!X.furn[i])return toast('The robot starts there. Move its start first.');
+  return setup(()=>{X.furn[i]=!X.furn[i];X.dirt[i]=false;if(X.furn[X.mat])X.mat=X.start;return fitRules()})}
+ if(t==='start'){if(X.furn[i])return toast('Furniture fills that room.');return setup(()=>{X.start=i;return fitRules()})}
+ if(t==='mat'){if(X.furn[i])return toast('Furniture fills that room.');return setup(()=>{X.mat=i;X.goal='mat'})}
+ if(t==='erase')return setup(()=>{X.furn[i]=false;X.dirt[i]=false;return fitRules()});
+ if(t==='arrow'){if(X.furn[i])return toast('Furniture fills that room.');const k=arrowRule(i),cur=k<0?-1:E.DIRS.indexOf(X.rules[k].act);return setArrow(i,cur+1)}}
+const arrowRule=i=>X.rules.findIndex(r=>r.loc===i&&r.dirt===null&&r.all===null&&r.w.every(v=>v===null)&&E.DIRS.includes(r.act));
+function setArrow(i,d){editRules(()=>{const k=arrowRule(i);if(d>3){if(k>=0)X.rules.splice(k,1)}else if(k>=0)X.rules[k].act=E.DIRS[d];else X.rules.push(E.rule({loc:i},E.DIRS[d]));X.sens.loc=true})}
+function editRules(f){remember();f();X.prog='custom';X.preset='';changed()}
+
+/* ---------- drawing the house ---------- */
+const xy=i=>[(i%X.c)*S,Math.floor(i/X.c)*S];
+function furniture(i){const k=(i*7+3)%4,sh='<rect x="19" y="24" width="68" height="60" rx="10" fill="#1b2440" opacity=".16"/>';
+ return sh+[`<rect x="14" y="16" width="68" height="60" rx="12" fill="#1c7f72"/><rect x="22" y="34" width="25" height="34" rx="6" fill="#35a696"/><rect x="49" y="34" width="25" height="34" rx="6" fill="#35a696"/>`,
+ `<rect x="14" y="16" width="68" height="62" rx="8" fill="#8a4b2f"/><rect x="20" y="22" width="56" height="50" rx="5" fill="#b56a45"/><circle cx="40" cy="42" r="10" fill="#fff"/><circle cx="60" cy="56" r="7" fill="#f2b544"/>`,
+ `<rect x="14" y="14" width="68" height="70" rx="8" fill="#f3efe6"/><rect x="21" y="19" width="24" height="15" rx="5" fill="#cfd8ea"/><rect x="51" y="19" width="24" height="15" rx="5" fill="#cfd8ea"/><rect x="14" y="42" width="68" height="42" rx="8" fill="#c0504d"/><rect x="14" y="42" width="68" height="9" fill="#e08a86"/>`,
+ `<circle cx="49" cy="49" r="22" fill="#9c5a34"/>${[0,60,120,180,240,300].map(a=>`<ellipse cx="49" cy="28" rx="11" ry="21" fill="${a%120?'#3f9d58':'#2f8048'}" transform="rotate(${a} 49 49)"/>`).join('')}`][k]}
+function dirtArt(i){const R=E.rng(i*31+7);return Array.from({length:11},(_,k)=>{const x=20+R()*60,y=26+R()*52,r=2.5+R()*5;return`<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${(r*1.3).toFixed(1)}" ry="${r.toFixed(1)}" fill="${['#5d4630','#7b5e40','#463523'][k%3]}" transform="rotate(${(R()*180)|0} ${x.toFixed(0)} ${y.toFixed(0)})"/>`}).join('')}
+function drawHouse(){const w=X.c*S,h=X.r*S,sc=$('scene'),n=X.r*X.c;sc.setAttribute('viewBox',`-10 -10 ${w+20} ${h+20}`);let o='';
+ o+=`<rect x="0" y="0" width="${w}" height="${h}" fill="#cfdcf5"/>`;
+ for(let i=0;i<n;i++){const[x,y]=xy(i);o+=`<rect x="${x+4}" y="${y+4}" width="92" height="92" rx="12" fill="#fff"/>`}
+ const st=xy(X.start);o+=`<g transform="translate(${st})"><rect x="16" y="24" width="68" height="60" rx="12" fill="#1c7f72" opacity=".32"/><text x="92" y="16" font-size="11" text-anchor="end" fill="#0d4d44">Start</text></g>`;
+ if(X.goal==='mat'){const m=xy(X.mat);o+=`<g transform="translate(${m})"><rect x="10" y="20" width="80" height="66" rx="8" fill="none" stroke="#8a4f00" stroke-width="4" stroke-dasharray="9 6"/><text x="9" y="95" font-size="11" fill="#6b3d00">Finish</text></g>`}
+ for(let i=0;i<n;i++){const[x,y]=xy(i);o+=`<g transform="translate(${x} ${y})">${X.furn[i]?furniture(i):`<g class="dirt off" id="d${i}">${dirtArt(i)}</g>`}<text x="7" y="16" font-size="12" fill="#56617d">${E.nm(X,i)}</text></g>`;
+  if(!X.furn[i]&&X.sens.loc){const k=arrowRule(i);if(k>=0){const d=E.DIRS.indexOf(X.rules[k].act);o+=`<g transform="translate(${x+50} ${y+50}) rotate(${d*90})"><path id="ar${k}" d="M-8 -34L0 -43L8 -34" fill="none" stroke="#2f5db5" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g>`}}}
+ o+=`<g id="bot"><g id="shake-r"><circle class="ring" r="46" fill="none" stroke="#1c7f72" stroke-width="5"/><g class="swirl"><path d="M0 -40A40 40 0 0140 0M0 40A40 40 0 01-40 0" fill="none" stroke="#7ea6f5" stroke-width="5" stroke-linecap="round"/></g><g id="turn"><g id="shake"><ellipse cx="3" cy="4" rx="29" ry="29" fill="#1b2440" opacity=".16"/><g transform="translate(20 -20)"><g id="brush"><path d="M0 -12V12M-12 0H12M-8 -8L8 8M-8 8L8 -8" stroke="#1b2440" stroke-width="2"/></g></g><circle r="28" fill="#f7f9fd" stroke="#1b2440" stroke-width="3"/><path d="M12 -25A28 28 0 0112 25" fill="none" stroke="#1c7f72" stroke-width="7" stroke-linecap="round"/><circle r="12" fill="#2f5db5"/><circle cx="-2" cy="-3" r="4" fill="#9dbcf4"/><path d="M17 -5l7 5-7 5z" fill="#1b2440"/></g></g></g></g>`;
+ for(let i=0;i<n;i++){const[x,y]=xy(i);o+=`<rect class="fog" id="f${i}" x="${x+4}" y="${y+4}" width="92" height="92" rx="12"/><text class="fogq" id="q${i}" x="${x+50}" y="${y+64}" font-size="40" text-anchor="middle">?</text>`}
+ o+=`<rect x="0" y="0" width="${w}" height="${h}" fill="none" stroke="#cfdcf5" stroke-width="11" stroke-linejoin="round" pointer-events="none"/>`;
+ for(let i=0;i<n;i++){const[x,y]=xy(i);o+=`<rect class="cell" data-i="${i}" x="${x+4}" y="${y+4}" width="92" height="92" rx="12" tabindex="${i?-1:0}" role="button"/>`}
+ sc.innerHTML=o;drawn=''}
+let lastBot=null;
+function drawState(a){const s=a.s,sc=$('scene'),bot=$('bot');for(let i=0;i<X.r*X.c;i++){const d=$('d'+i);if(d)d.classList.toggle('off',!s.dirt[i]);
+  for(const p of['f','q'])$(p+i).classList.toggle('on',i!==s.loc);const c=sc.querySelector(`[data-i="${i}"]`);c.setAttribute('aria-label',`Room ${E.nm(X,i)}: ${X.furn[i]?'furniture':veil&&i!==s.loc?'hidden':s.dirt[i]?'dirty':'clean'}${s.loc===i?', robot here':''}`)}
+ let ang=(s.dir-1)*90;if(a.ph===3&&E.DIRS.includes(a.h.done))ang=(E.DIRS.indexOf(a.h.done)-1)*90;angle+=((ang-angle)%360+540)%360-180;
+ const jump=lastBot===null||Math.abs(lastBot%X.c-s.loc%X.c)+Math.abs(Math.floor(lastBot/X.c)-Math.floor(s.loc/X.c))>1;bot.classList.toggle('jump',jump);
+ const[x,y]=xy(s.loc);bot.style.setProperty('--mv',Math.max(.12,.75*+$('speed').value)+'s');bot.style.transform=`translate(${x+50}px,${y+52}px)`;$('turn').style.transform=`rotate(${angle}deg)`;lastBot=s.loc;
+ bot.classList.toggle('sense',a.ph===1);bot.classList.toggle('suck',!!a.h&&a.h.done==='Suck'&&(a.ph===3||(a.ph===4&&playing)));bot.classList.remove('bump');if(a.ph===4&&s.bump){bot.getBoundingClientRect();bot.classList.add('bump')}
+ sc.querySelectorAll('[id^=ar]').forEach(e=>{const on=a.h&&a.ph>=2&&e.id==='ar'+a.h.ri;e.setAttribute('stroke',on?'#c23b3b':'#2f5db5');e.setAttribute('stroke-width',on?8:5)});
+ sc.classList.toggle('veil',veil)}
+
+/* ---------- words ---------- */
+const actTxt=a=>a==='Random'?'Random move':a;
+function ptuple(p){const o=[];if(p.loc!==null)o.push(E.nm(X,p.loc));if(p.dirt!==null)o.push(p.dirt?'Dirty':'Clean');if(p.w)o.push('blocked: '+(E.DIRS.filter((d,i)=>p.w[i]).join('+')||'none'));if(p.all!==null)o.push(p.all?'All clean':'Not all clean');return'['+o.join(', ')+']'}
+function why(h){if(h.ri<0)return'No rule matches, so the robot does nothing.';const c=E.conds(X,X.rules[h.ri],h.p).map(c=>({loc:'the '+c.t,dirt:'the room is '+c.t,w:'the way '+c.t,all:c.t})[c.k]);return`Rule ${h.ri+1} is the first match${c.length?', because '+c.join(' and '):' (it has no condition)'}.`}
+function narrate(a){const h=a.h;if(!a.ph)return['',`<span><b>Ready.</b> The robot starts in ${E.nm(X,X.start)}. The goal state is ${X.goal==='mat'?`every room clean and the robot on the mat in ${E.nm(X,X.mat)}`:'every room clean'}. The robot is never told this goal.</span>`];
+ const room=E.nm(X,h.before.loc);if(a.ph===1)return['',`<span><b>Step ${a.i+1}, sense.</b> In ${room}, the sensors report <code>${ptuple(h.p)}</code>. That is all the robot knows.</span>`];
+ if(a.ph===2)return['',`<span><b>Step ${a.i+1}, think.</b> ${why(h)}</span>`];
+ if(a.ph===3)return['',`<span><b>Step ${a.i+1}, act.</b> The agent sends <code>${actTxt(h.act)}</code>${h.act==='Random'?`, and picks ${h.done}`:''} to its ${h.done==='Suck'?'suction pump':h.done==='NoOp'?'actuators, so nothing moves':'wheels'}.</span>`];
+ let t=h.done==='Suck'?(h.info.fail?`Suction failed. ${room} is still dirty.`:h.before.dirt[h.before.loc]?`${room} is now clean.`:`${room} was already clean.`):h.done==='NoOp'?'Nothing changes.':h.after.bump?`The robot bumps into ${h.after.loc>=0&&hasFurn(h)?'furniture':'a wall'} and stays in ${room}.`:`The robot is now in ${E.nm(X,h.after.loc)}.`;
+ if(h.info.grew&&h.info.grew.length)t+=` New dirt appears in ${h.info.grew.map(i=>E.nm(X,i)).join(', ')}.`;
+ const e=h.end;if(!e)return['',`<span><b>Step ${a.i+1}, world.</b> ${t}</span>`];
+ if(e.t==='goal')return['good',`<span><b>Goal reached in ${a.i+1} step${a.i?'s':''}.</b> ${t} The simulator stops here. The robot itself does not know that it is finished.</span>`];
+ if(e.t==='limit')return['bad',`<span><b>Stopped after 500 steps.</b> ${h.after.dirt.filter(Boolean).length} dirty rooms are left.</span>`];
+ const still=H.slice(e.k,a.i+1).every(x=>x.done==='NoOp'),same=e.k?`after step ${e.k}`:'at the start';
+ if(e.goal)return[still?'good':'bad',still?`<span><b>Clean, and it stopped.</b> Every room is clean and the rules now give NoOp every time.</span>`:`<span><b>Clean, but it will never stop.</b> This is the same situation as ${same}. With no memory, the robot cannot tell that every room is clean.</span>`];
+ return['bad',`<span><b>${still?'The robot has stopped too early.':'Stuck in a loop.'}</b> This is the same situation as ${same}, so the same rules will fire forever. ${h.after.dirt.filter(Boolean).length} dirty room${h.after.dirt.filter(Boolean).length===1?' is':'s are'} left${X.goal==='mat'?' and the goal is not reached':''}.</span>`]}
+function hasFurn(h){const d=E.DIRS.indexOf(h.done),r=Math.floor(h.before.loc/X.c)+[-1,0,1,0][d],c=h.before.loc%X.c+[0,1,0,-1][d];return r>=0&&c>=0&&r<X.r&&c<X.c}
+
+/* ---------- agent panel ---------- */
+const opt=(v,t,s)=>`<option value="${v}"${s?' selected':''}>${t}</option>`;
+function editor(r,i){const tri=(k,v,l,a,b)=>`<label>${l}<select data-k="${k}" id="e-${k}">${opt('','Any',v===null)}${opt('1',a,v===true)}${opt('0',b,v===false)}</select></label>`;
+ return`<div class="edit"><label>Room<select data-k="loc" id="e-loc">${opt('','Any',r.loc===null)}${E.open(X).map(j=>opt(j,E.nm(X,j),r.loc===j)).join('')}</select></label>${tri('dirt',r.dirt,'Dirt sensor','Dirty','Clean')}${E.DIRS.map((d,k)=>tri('w'+k,r.w[k],d+' side','Blocked','Open')).join('')}${tri('all',r.all,'House camera','All clean','Some dirty')}<label>Then do<select data-k="act" id="e-act">${E.ACTS.map(a=>opt(a,actTxt(a),r.act===a)).join('')}</select></label><button data-a="done">Done</button></div>`}
+const SK={loc:'loc',dirt:'dirt',w:'wall',all:'all'};
+function drawRules(a){const show=a.ph>=2,h=a.h,k=[show?a.i+':'+h.ri:'',edit].join('|');if(k===ruleKey)return;const animate=a.ph===2;ruleKey=k;
+ $('rules').style.setProperty('--ck',.1*+$('speed').value+'s');
+ $('rules').innerHTML=X.rules.map((r,i)=>{const cs=E.conds(X,r,show?h.p:null),st=!show?'':i===h.ri?'hit':(h.ri<0||i<h.ri)?'no':'';
+  const c=cs.map(c=>`<span class="cond ${show&&!c.ok?'bad':''}"${X.sens[SK[c.k]]?'':' title="This sensor is off, so the condition can never match"'}>${c.t}${X.sens[SK[c.k]]?'':' (sensor off)'}</span>`).join(' <span class="kw">and</span> ');
+  return`<li data-r="${i}" class="${st}" style="--i:${animate?Math.min(i,12):0}"><span class="n">${i+1}</span><span class="t">${c?`<span class="kw">If</span> ${c}<span class="kw">, then</span>`:'<span class="kw">Otherwise</span>'} <span class="act">${actTxt(r.act)}</span></span><span><button data-a="up" aria-label="Move rule ${i+1} up"${i?'':' disabled'}>${I.up}</button><button data-a="dn" aria-label="Move rule ${i+1} down"${i<X.rules.length-1?'':' disabled'}>${I.down}</button><button data-a="ed" aria-label="Edit rule ${i+1}" aria-expanded="${edit===i}">${I.pen}</button><button data-a="rm" aria-label="Delete rule ${i+1}">${I.x}</button></span>${edit===i?editor(r,i):''}</li>`}).join('')||'<li style="grid-template-columns:1fr;padding:12px">No rules yet. The robot will do nothing.</li>';
+ const hit=$('rules').querySelector('.hit');if(hit){const b=$('rules');if(hit.offsetTop<b.scrollTop||hit.offsetTop+hit.offsetHeight>b.scrollTop+b.clientHeight)b.scrollTop=hit.offsetTop-b.clientHeight/2}}
+function drawPercept(a){const p=a.h?a.h.p:null,o=[];if(X.sens.loc)o.push(['Location',p?E.nm(X,p.loc):'–']);if(X.sens.dirt)o.push(['Dirt sensor',p?(p.dirt?'Dirty':'Clean'):'–']);if(X.sens.wall)o.push(['Blocked sides',p?(E.DIRS.filter((d,i)=>p.w[i]).join(', ')||'None'):'–']);if(X.sens.all)o.push(['House camera',p?(p.all?'All clean':'Some dirty'):'–']);
+ $('percept').className=a.ph===1?'live':'';$('percept').innerHTML=o.map(([k,v],i)=>`<div class="sen" style="--i:${i}">${k}<b>${v}</b></div>`).join('')||'<p class="muted">Every sensor is off. The robot is blind.</p>';$('ptuple').textContent=p?ptuple(p):''}
+function drawAction(a){const on=a.ph>=2,h=a.h;$('action').className=a.ph===3?'live':'';$('action').innerHTML=on?`${I[h.done]}<div><b>${actTxt(h.act)}${h.act==='Random'?`: ${h.done}`:''}</b><span class="muted">${why(h)}</span></div>`:`<span class="muted">${asking()?'Make your prediction to reveal the action.':'The chosen action appears here.'}</span>`}
+function drawQuiz(a){const q=quiz.on&&a.ph>=1&&!(a.ph>2);$('quiz').hidden=!q;if(!q)return;const ask=asking(),r=quiz.ans[a.i];$('qscore').textContent=quiz.n?`${quiz.ok} of ${quiz.n} right`:'';
+ $('qopts').innerHTML=ask?E.ACTS.filter(x=>x==='NoOp'||X.rules.some(r=>r.act===x)).map(x=>`<button data-q="${x}">${actTxt(x)}</button>`).join(''):r===undefined?'':`<span>${r===a.h.act?'Correct.':`You chose ${actTxt(r)}. The robot chose ${actTxt(a.h.act)}.`} ${why(a.h)}</span>`}
+function py(){const ds=X.sens,args=[];if(ds.loc)args.push('location');if(ds.dirt)args.push('status');if(ds.wall)args.push('blocked');if(ds.all)args.push('all_clean');const L=[['class SimpleReflexVacuumAgent(Agent):'],['    def act(self, percept):']];if(args.length)L.push([`        ${args.join(', ')}${args.length===1?',':''} = percept`]);
+ const lo=i=>X.r===1&&X.c===2?`"${'AB'[i]}"`:`(${Math.floor(i/X.c)}, ${i%X.c})`,act=a=>a==='Random'?'random.choice([UP, RIGHT, DOWN, LEFT])':a.toUpperCase();if(X.rules.some(r=>r.act==='Random'))L.unshift(['import random'],['']);
+ X.rules.forEach((r,i)=>{const c=[],off=E.conds(X,r,null).some(c=>!ds[SK[c.k]]);if(r.all!==null)c.push(r.all?'all_clean':'not all_clean');if(r.loc!==null)c.push(`location == ${lo(r.loc)}`);if(r.dirt!==null)c.push(`status == "${r.dirt?'Dirty':'Clean'}"`);r.w.forEach((v,d)=>{if(v!==null)c.push(`${v?'':'not '}blocked["${E.DIRS[d].toUpperCase()}"]`)});
+  if(off)L.push([`        # rule ${i+1} skipped: its sensor is off`,i]);else if(c.length)L.push([`        if ${c.join(' and ')}:`,i],[`            return ${act(r.act)}`,i]);else L.push([`        return ${act(r.act)}`,i])});
+ if(!X.rules.some(r=>!E.conds(X,r,null).length))L.push(['        return NOOP',-1]);return L}
+function drawPy(a){const ri=a.ph>=2?a.h.ri:-2;$('py').innerHTML=py().map(([t,i])=>`<span class="${i===ri?'hit':''}">${t.replace(/</g,'&lt;')}</span>`).join('')}
+function drawLog(a){const n=pos>>2,t=$('log');t.innerHTML=H.slice(0,n).map((h,i)=>`<tr data-s="${i}" class="${i===a.i?'cur':''}"><td><button aria-label="Go to step ${i+1}">${i+1}</button></td><td class="mono">${ptuple(h.p)}</td><td>${h.ri<0?'None':h.ri+1}</td><td><b>${h.act==='Random'?h.done+' (random)':h.done}</b></td><td>${E.nm(X,h.after.loc)}</td><td>${h.after.dirt.filter(Boolean).length}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">Completed steps are listed here.</td></tr>';const b=$('logbox');b.scrollTop=b.scrollHeight}
+function draw(full){if(full){drawHouse();ruleKey='';controls();lastBot=null}const a=at();if(a.ph===0)lastBot=null;drawState(a);const[c,t]=narrate(a),un=E.open(X).length-E.reach(X).size;$('say').className=c;$('say').innerHTML=t+(!a.ph&&un?`<span>Furniture blocks the way to ${un} room${un>1?'s':''}.</span>`:'');
+ [...$('loop').children].forEach((l,i)=>{l.className=i===a.ph-1?'on':'';if(i===a.ph-1)l.setAttribute('aria-current','step');else l.removeAttribute('aria-current')});drawPercept(a);drawRules(a);drawAction(a);drawQuiz(a);drawPy(a);drawLog(a);
+ const s=a.s,go=canGo(),ask=asking();$('stats').innerHTML=[['Steps',pos>>2],['Moves',s.moves],['Cleaned',s.cleaned],['Dirty left',s.dirt.filter(Boolean).length],['Score',10*s.cleaned-s.moves]].map(([k,v])=>`<div${k==='Score'?' title="10 points for each room cleaned, minus 1 for each move"':''}><b>${v}</b>${k}</div>`).join('');
+ $('play').innerHTML=playing?I.pause+'Pause':I.play+(go?'Play':'Replay');$('phase').disabled=$('step').disabled=!go||ask;$('end').disabled=!go||quiz.on;$('back').disabled=$('reset').disabled=!pos;$('seek').max=H.length*4;$('seek').value=pos;$('seek').disabled=!H.length;$('undo').disabled=!undo.length;$('redo').disabled=!redo.length;
+ snap()}
+function controls(){$('presets').innerHTML=opt('','My own house',!X.preset)+E.PRESETS.map(p=>opt(p[0],p[1],X.preset===p[0])).join('');$('prog').innerHTML=PROGS.map(p=>opt(p[0],p[1],X.prog===p[0])).join('');for(const k of['goal','regrow','fail'])$(k).value=String(X[k]).replace(/^0\./,'.');$('rows').value=X.r;$('cols').value=X.c;$('stop').checked=X.stop;for(const k in X.sens)$('s-'+k).checked=X.sens[k];$('veil').checked=veil;$('quizOn').checked=quiz.on;$('code').value=JSON.stringify(X);
+ $('tools').innerHTML=TOOLS.map(t=>`<button data-t="${t[0]}" aria-pressed="${tool===t[0]}">${t[1]}</button>`).join('');$('hint').textContent=TOOLS.find(t=>t[0]===tool)[2]}
+let tt;function toast(m){$('toast').textContent=m;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),4200)}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(X))}catch(e){}}
+const state=()=>({X:copy(X),pos,S0:copy(S0),H:H.length<120?copy(H):[],quiz:copy(quiz),veil,tool,undo:undo.slice(-10)});
+function snap(){try{self.claude?.hot?.snapshot(state)}catch(e){}}
+
+/* ---------- events ---------- */
+$('undo').innerHTML=I.undo;$('redo').innerHTML=I.redo;
+$('rows').innerHTML=[1,2,3,4,5,6].map(i=>opt(i,i)).join('');$('cols').innerHTML=[2,3,4,5,6].map(i=>opt(i,i)).join('');$('speed').value='1';$('pd').value='.55';$('pf').value='.12';
+const swap=(a,b)=>{if(!a.length)return;b.push(JSON.stringify(X));X=JSON.parse(a.pop());edit=-1;changed()};
+$('undo').onclick=()=>swap(undo,redo);$('redo').onclick=()=>swap(redo,undo);
+$('presets').onchange=e=>{const p=E.PRESETS.find(p=>p[0]===e.target.value);if(!p)return;remember();X=p[2]();X.preset=p[0];edit=-1;changed()};
+$('rand').onclick=()=>{edit=-1;setup(()=>{let m;for(let k=0;k<12;k++){E.random(X,+$('pd').value,+$('pf').value);m=fitRules();if(!m)break}return m})};
+for(const k of['rows','cols'])$(k).onchange=()=>{edit=-1;setup(()=>{const o=X,N=E.blank(+$('rows').value,+$('cols').value);for(let i=0;i<N.r*N.c;i++){const r=Math.floor(i/N.c),c=i%N.c;if(r<o.r&&c<o.c){N.dirt[i]=o.dirt[r*o.c+c];N.furn[i]=o.furn[r*o.c+c]}else N.dirt[i]=(r+c)%2===1}
+  const mv=j=>{const r=Math.min(N.r-1,Math.floor(j/o.c)),c=Math.min(N.c-1,j%o.c);return r*N.c+c};N.start=mv(o.start);N.mat=mv(o.mat);for(const j of[N.start,N.mat])N.furn[j]=false;if(E.open(N).length<2)N.furn.fill(false);
+  N.rules=o.rules.map(r=>r.loc===null?r:{...r,loc:Math.floor(r.loc/o.c)<N.r&&r.loc%o.c<N.c?Math.floor(r.loc/o.c)*N.c+r.loc%o.c:-1}).filter(r=>r.loc===null||r.loc>=0);for(const k of['goal','stop','regrow','fail','seed','sens','prog'])N[k]=o[k];X=N;return fitRules()})};
+$('goal').onchange=e=>setup(()=>{X.goal=e.target.value;if(X.goal==='mat')tool='mat'});for(const k of['regrow','fail'])$(k).onchange=e=>setup(()=>{X[k]=+e.target.value});$('stop').onchange=e=>setup(()=>{X.stop=e.target.checked});
+for(const k of['loc','dirt','wall','all'])$('s-'+k).onchange=e=>setup(()=>{X.sens[k]=e.target.checked});
+$('veil').onchange=e=>{veil=e.target.checked;draw()};$('quizOn').onchange=e=>{quiz.on=e.target.checked;stop();draw()};
+$('prog').onchange=e=>{edit=-1;setup(()=>{X.prog=e.target.value;return fitRules()})};
+$('addrule').onclick=()=>{edit=X.rules.length;editRules(()=>X.rules.push(E.rule({},'NoOp')));$('rules').scrollTop=1e5};
+$('rules').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.closest('li').dataset.r,a=b.dataset.a;if(a==='ed'||a==='done'){edit=edit===i?-1:i;ruleKey='';return draw()}
+ const f=a+i;editRules(()=>{const R=X.rules;if(a==='rm'){R.splice(i,1);edit=-1}else{const j=a==='up'?i-1:i+1;[R[i],R[j]]=[R[j],R[i]];if(edit===i)edit=j;else if(edit===j)edit=i}});const j=a==='up'?i-1:a==='dn'?i+1:Math.min(i,X.rules.length-1);$('rules').querySelector(`[data-r="${j}"] [data-a="${a}"]:not(:disabled)`)?.focus()};
+$('rules').onchange=e=>{const k=e.target.dataset.k,v=e.target.value,r=edit;editRules(()=>{const R=X.rules[r],T=v===''?null:v==='1';if(k==='act')R.act=v;else if(k==='loc'){R.loc=v===''?null:+v;if(v!=='')X.sens.loc=true}else if(k[0]==='w'){R.w[+k[1]]=T;if(T!==null)X.sens.wall=true}else{R[k]=T;if(T!==null)X.sens[k==='all'?'all':'dirt']=true}});$('e-'+k)?.focus()};
+$('play').onclick=()=>{if(playing){stop();draw()}else{if(asking()){resume=true;toast('Predict the action first.')}else play()}};
+$('phase').onclick=()=>{stop();advance();draw()};$('step').onclick=nextStep;$('back').onclick=()=>{stop();if(pos)pos--;draw()};$('reset').onclick=()=>{restart();draw()};
+$('end').onclick=()=>{stop();let g=0;while(g++<2100&&advance()){const a=at();if(a.ph===4&&a.h.end)break}lastBot=null;draw()};
+$('seek').oninput=e=>{stop();pos=+e.target.value;draw()};
+$('qopts').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;const a=at();quiz.ans[a.i]=b.dataset.q;quiz.n++;if(b.dataset.q===a.h.act)quiz.ok++;const r=resume;advance();if(r){playing=true;resume=false;clearTimeout(timer);timer=setTimeout(tick,1500*+$('speed').value)}draw();$('phase').focus({preventScroll:true})};
+$('log').onclick=e=>{const r=e.target.closest('[data-s]');if(r){stop();pos=(+r.dataset.s+1)*4;lastBot=null;draw()}};
+const cp=async t=>{try{await navigator.clipboard.writeText(t);toast('Copied.')}catch(e){toast('Copying was blocked. Select the text and copy it yourself.')}};
+$('copypy').onclick=()=>cp(py().map(l=>l[0]).join('\n'));$('copycode').onclick=()=>cp(JSON.stringify(X));
+$('loadcode').onclick=()=>{try{const N=E.clean(JSON.parse($('code').value));remember();X=N;edit=-1;changed('Setup loaded.')}catch(e){toast('That is not a valid setup code. Your house is unchanged.')}};
+/* palette: click to pick, or drag a tool onto a room */
+const cellAt=e=>{const c=document.elementFromPoint(e.clientX,e.clientY)?.closest?.('.cell');return c?+c.dataset.i:-1};
+let drag=null,paint=null;
+$('tools').onclick=e=>{const b=e.target.closest('[data-t]');if(b){pick(b.dataset.t);$('tools').querySelector(`[data-t="${tool}"]`).focus()}};
+function pick(t){tool=t;controls()}
+$('tools').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-t]');if(b)drag={t:b.dataset.t,x:e.clientX,y:e.clientY,on:false}});
+addEventListener('pointermove',e=>{if(!drag)return;if(!drag.on&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>8){drag.on=true;$('ghost').textContent=TOOLS.find(t=>t[0]===drag.t)[1];$('ghost').hidden=false}if(drag.on){$('ghost').style.left=e.clientX+'px';$('ghost').style.top=e.clientY+'px'}});
+addEventListener('pointerup',e=>{if(drag&&drag.on){const i=cellAt(e);tool=drag.t;controls();if(i>=0)apply(i,drag.t,drag.t==='dirt'?true:undefined)}drag=null;$('ghost').hidden=true;paint=null});
+addEventListener('pointercancel',()=>{drag=null;paint=null;$('ghost').hidden=true});
+$('scene').addEventListener('pointerdown',e=>{const i=cellAt(e);if(i<0)return;e.target.releasePointerCapture?.(e.pointerId);e.preventDefault();if(tool==='arrow'){paint={t:'arrow',from:i,moved:false};return}const v=apply(i,tool);if(tool==='dirt'&&typeof v==='boolean')paint={t:'dirt',v,seen:new Set([i])}});
+$('scene').addEventListener('pointermove',e=>{if(!paint)return;const i=cellAt(e);if(i<0)return;if(paint.t==='dirt'){if(!paint.seen.has(i)&&!X.furn[i]){paint.seen.add(i);apply(i,'dirt',paint.v)}}else if(i!==paint.from){for(let d=0;d<4;d++)if(E.next(X,paint.from,d)===i)setArrow(paint.from,d);paint={t:'arrow',from:i,moved:true}}});
+$('scene').addEventListener('pointerup',e=>{if(paint&&paint.t==='arrow'&&!paint.moved)apply(paint.from,'arrow')});
+$('scene').addEventListener('keydown',e=>{const c=e.target.closest('.cell');if(!c)return;const i=+c.dataset.i,m={ArrowRight:1,ArrowLeft:-1,ArrowDown:X.c,ArrowUp:-X.c}[e.key];if(m){const j=i+m;if(j<0||j>=X.r*X.c||(Math.abs(m)===1&&Math.floor(j/X.c)!==Math.floor(i/X.c)&&X.r*X.c>2))return;e.preventDefault();foc(j)}else if(e.key==='Enter'||e.key===' '){e.preventDefault();apply(i,tool);foc(i)}});
+function foc(j){const q=$('scene').querySelectorAll('.cell');q.forEach((c,k)=>c.setAttribute('tabindex',k===j?0:-1));q[j].focus()}
+addEventListener('keydown',e=>{if(e.target.closest?.('input,select,textarea,button,.cell,summary,pre')||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key===' '){e.preventDefault();$('play').click()}else if(e.key==='n')$('step').click()});
+
+/* ---------- start ---------- */
+function boot(d){let ok=false;try{if(d&&d.X){X=E.clean(d.X);restart();if(d.S0&&d.H&&d.pos<=d.H.length*4){S0=d.S0;H=d.H;pos=d.pos}if(d.quiz)quiz=d.quiz;veil=!!d.veil;if(TOOLS.some(t=>t[0]===d.tool))tool=d.tool;undo=d.undo||[];ok=true}}catch(e){}
+ if(!ok){try{const s=localStorage.getItem(KEY);if(s){X=E.clean(JSON.parse(s));ok=true}}catch(e){}if(!ok){const p=E.PRESETS.find(p=>p[0]==='grid');X=p[2]();X.preset='grid'}restart()}draw(true)}
+if(self.claude?.hot?.ready)self.claude.hot.ready(boot);else boot(self.claude?.hot?.data);
+}
+</script></body></html>
